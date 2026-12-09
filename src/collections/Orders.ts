@@ -4,6 +4,16 @@ import raffleDb from '../lib/raffleDb'
 
 const stateOptions = Object.keys(nigeriaData).map(state => ({ label: state, value: state }));
 
+const ADMIN_ORDER_ROLES = new Set(['admin', 'super-admin', 'editor', 'sales-admin']);
+const ADMIN_ORDER_EMAILS = new Set(['admin@gmail.com', 'nurudeenakindele8@gmail.com']);
+
+export function canManageAllOrders(user: any): boolean {
+    if (!user) return false;
+    if (user.role && ADMIN_ORDER_ROLES.has(String(user.role))) return true;
+    if (user.email && ADMIN_ORDER_EMAILS.has(String(user.email).toLowerCase().trim())) return true;
+    return false;
+}
+
 export const Orders: CollectionConfig = {
     slug: 'orders',
     admin: {
@@ -12,7 +22,7 @@ export const Orders: CollectionConfig = {
     },
     access: {
         read: ({ req: { user } }) => {
-            if (user?.role === 'admin' || user?.role === 'super-admin' || user?.role === 'editor') return true
+            if (canManageAllOrders(user)) return true
             if (!user) return false;
             return {
                 customer: {
@@ -21,8 +31,8 @@ export const Orders: CollectionConfig = {
             }
         },
         create: () => true,
-        update: ({ req: { user } }) => user?.role === 'admin' || user?.role === 'super-admin' || user?.role === 'editor',
-        delete: ({ req: { user } }) => user?.role === 'super-admin',
+        update: ({ req: { user } }) => canManageAllOrders(user),
+        delete: ({ req: { user } }) => user?.role === 'super-admin' || String(user?.email || '').toLowerCase().trim() === 'nurudeenakindele8@gmail.com',
     },
     fields: [
         {

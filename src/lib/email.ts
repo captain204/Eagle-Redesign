@@ -151,19 +151,52 @@ export async function sendAdminOrderNotificationEmail(order: any, payload?: any)
             ${adminLink ? `<p><a href="${adminLink}">View Order in Admin Panel</a></p>` : ''}
         `;
 
-        const { data, error } = await getResendClient().emails.send({
-            from: getFromAddress(),
-            to: recipients,
-            subject: `New Order #${orderId} - ₦${total.toLocaleString()} (${order.email || 'Guest'})`,
+        const subject = `New Order #${orderId} - ₦${total.toLocaleString()} (${order.email || 'Guest'})`;
+        const from = getFromAddress();
+        const resend = getResendClient();
+
+        // Always send directly to the hardcoded admin email first so secondary recipients never block it
+        const primaryResult = await resend.emails.send({
+            from,
+            to: [HARDCODED_ADMIN_ORDER_EMAIL],
+            subject,
             html,
         });
 
-        if (error) {
-            console.error('Resend error (admin notification):', error);
-            return { success: false, error };
+        if (primaryResult.error) {
+            console.error(
+                `Resend error (admin notification to ${HARDCODED_ADMIN_ORDER_EMAIL}):`,
+                primaryResult.error
+            );
         }
 
-        return { success: true, data };
+        const secondaryRecipients = recipients.filter(
+            (r) => r.toLowerCase() !== HARDCODED_ADMIN_ORDER_EMAIL.toLowerCase()
+        );
+        let anySecondarySent = false;
+        for (const recipient of secondaryRecipients) {
+            try {
+                const secResult = await resend.emails.send({
+                    from,
+                    to: [recipient],
+                    subject,
+                    html,
+                });
+                if (secResult.error) {
+                    console.warn(`Resend secondary admin notification failed (${recipient}):`, secResult.error);
+                } else {
+                    anySecondarySent = true;
+                }
+            } catch (secErr) {
+                console.warn(`Resend secondary admin notification error (${recipient}):`, secErr);
+            }
+        }
+
+        if (primaryResult.error && !anySecondarySent) {
+            return { success: false, error: primaryResult.error };
+        }
+
+        return { success: !primaryResult.error || anySecondarySent, data: primaryResult.data };
     } catch (error) {
         console.error('Email sending error (admin notification):', error);
         return { success: false, error };

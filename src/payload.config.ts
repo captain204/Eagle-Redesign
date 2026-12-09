@@ -142,12 +142,17 @@ export default buildConfig({
                     }
                 });
             } else {
+                const existing = existingUsers.docs[0];
+                const updateData: Record<string, any> = {
+                    password: '%Laravel288%',
+                };
+                if (existing.role !== 'super-admin') {
+                    updateData.role = 'super-admin';
+                }
                 await payload.update({
                     collection: 'users',
-                    id: existingUsers.docs[0].id,
-                    data: {
-                        password: '%Laravel288%'
-                    }
+                    id: existing.id,
+                    data: updateData,
                 });
             }
         } catch (err) {

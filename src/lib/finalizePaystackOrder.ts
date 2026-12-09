@@ -14,7 +14,8 @@ interface FinalizeParams {
     payload: any;
     paystackData: any;
     reference: string;
-    source: "verify" | "webhook";
+    source: "verify" | "webhook" | "sync";
+    suppressEmails?: boolean;
 }
 
 export async function finalizePaidPaystackOrder({
@@ -22,6 +23,7 @@ export async function finalizePaidPaystackOrder({
     paystackData,
     reference,
     source,
+    suppressEmails = false,
 }: FinalizeParams) {
     const metadata = paystackData?.metadata || {};
     const customerEmail =
@@ -57,7 +59,7 @@ export async function finalizePaidPaystackOrder({
             });
         }
 
-        if (!updatedOrder.emailSent) {
+        if (!suppressEmails && !updatedOrder.emailSent) {
             await sendOrderEmailsAndMarkSent(payload, updatedOrder);
         }
 
@@ -99,6 +101,28 @@ export async function finalizePaidPaystackOrder({
         };
     }
 
+    // Filter out any deleted product IDs during backfill/sync so foreign-key constraints don't reject the whole order
+    let validCartItems = cartItems;
+    if (source === "sync") {
+        const ids = Array.from(new Set(cartItems.map((i) => i.product)));
+        const existingProducts = await payload.find({
+            collection: "products",
+            where: { id: { in: ids } },
+            limit: Math.max(ids.length, 1),
+            depth: 0,
+            overrideAccess: true,
+        });
+        const existingIds = new Set(existingProducts.docs.map((p: any) => String(p.id)));
+        validCartItems = cartItems.filter((i) => existingIds.has(String(i.product)));
+        if (validCartItems.length === 0) {
+            return {
+                orderId: null,
+                created: false,
+                warning: "Historical order skipped: referenced products no longer exist in database.",
+            };
+        }
+    }
+
     const phoneFromFields =
         metadata.custom_fields?.find((f: any) => f.variable_name === "customer_phone")?.value ||
         shippingData.phone ||
@@ -108,17 +132,22 @@ export async function finalizePaidPaystackOrder({
     const spinNote = metadata.spinBonusSummary
         ? ` | Spin Wheel Bonus: ${metadata.spinBonusSummary}`
         : "";
-    const prefix = source === "webhook" ? "Paid via Paystack (Webhook)" : "Paid via Paystack";
+    const prefix =
+        source === "webhook"
+            ? "Paid via Paystack (Webhook)"
+            : source === "sync"
+                ? "Paid via Paystack (Synced)"
+                : "Paid via Paystack";
 
     const orderData: any = {
         email: customerEmail || "unknown@customer.com",
-        items: cartItems,
+        items: validCartItems,
         total: amountPaid,
         status: "processing",
         paymentStatus: "paid",
         shippingAddress: sanitizeShippingAddress(shippingData),
         notes: `${prefix}. Reference: ${reference}${phoneNote}${methodNote}${spinNote}`,
-        emailSent: false,
+        emailSent: suppressEmails,
         appliedReferralCode: metadata.referralCode || "",
     };
 
@@ -129,7 +158,9 @@ export async function finalizePaidPaystackOrder({
     });
 
     console.log(`[${source}] Order ${newOrder.id} created after payment. Reference: ${reference}`);
-    await sendOrderEmailsAndMarkSent(payload, newOrder);
+    if (!suppressEmails) {
+        await sendOrderEmailsAndMarkSent(payload, newOrder);
+    }
 
     return { orderId: newOrder.id, created: true };
 }
