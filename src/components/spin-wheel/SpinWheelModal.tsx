@@ -16,6 +16,7 @@ import {
     getProductPricing,
     pickWeightedSliceIndex,
 } from "@/lib/spinWheel";
+import { getProductHref } from "@/lib/utils";
 
 const SPIN_DURATION_MS = 4600;
 const CONFETTI_COLORS = ["#FBBF24", "#F97316", "#EF4444", "#10B981", "#FFFFFF", "#F43F5E"];
@@ -611,7 +612,7 @@ export function SpinWheelModal() {
                                                                 type="button"
                                                                 onClick={() => {
                                                                     closeWheel();
-                                                                    router.push(`/product/${prod.slug || prod.id}`);
+                                                                    router.push(getProductHref(prod));
                                                                 }}
                                                                 className="bg-white rounded-xl p-2 border border-amber-200 hover:border-primary transition-colors flex items-center gap-2"
                                                             >

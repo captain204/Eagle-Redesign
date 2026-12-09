@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "@/providers/CartProvider";
 import { useOptionalSpinWheel } from "@/providers/SpinWheelProvider";
 import { getProductPricing } from "@/lib/spinWheel";
+import { getProductHref } from "@/lib/utils";
 
 interface Product {
     id: string | number;
@@ -163,7 +164,7 @@ export function QuickViewModal({ product, children }: { product: Product, childr
                                     <ShoppingCart className="w-4 h-4 mr-2" /> Add to Cart
                                 </Button>
                             </div>
-                            <Button variant="link" className="w-full text-gray-500 hover:text-black" onClick={() => router.push(`/product/${product.slug || product.id}`)}>
+                            <Button variant="link" className="w-full text-gray-500 hover:text-black" onClick={() => router.push(getProductHref(product))}>
                                 View Full Details
                             </Button>
                         </div>

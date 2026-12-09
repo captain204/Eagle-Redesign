@@ -13,11 +13,34 @@ export const Products: CollectionConfig = {
         read: () => true,
     },
     hooks: {
+        beforeValidate: [
+            ({ data }) => {
+                if (!data) return data;
+                if (typeof data.slug === 'string') {
+                    data.slug = data.slug.trim();
+                }
+                if (!data.slug && typeof data.title === 'string' && data.title.trim()) {
+                    data.slug = data.title
+                        .toLowerCase()
+                        .trim()
+                        .replace(/[^a-z0-9]+/g, '-')
+                        .replace(/^-+|-+$/g, '');
+                }
+                return data;
+            }
+        ],
         afterChange: [
             async ({ doc, req: { payload } }) => {
                 try {
-                    const { revalidateTag } = await import('next/cache');
-                    revalidateTag('products');
+                    const { revalidateTag, revalidatePath } = await import('next/cache');
+                    revalidateTag('products', 'max');
+                    revalidateTag('daily-deals', 'max');
+                    revalidateTag('hot-new-products', 'max');
+                    revalidateTag('featured-products', 'max');
+                    revalidatePath('/');
+                    revalidatePath('/products');
+                    revalidatePath('/daily-deals');
+                    revalidatePath('/hot-new');
                 } catch (e) {
                     payload.logger.error(`Failed to revalidate products cache on change: ${e}`);
                 }
@@ -27,8 +50,15 @@ export const Products: CollectionConfig = {
         afterDelete: [
             async ({ doc, req: { payload } }) => {
                 try {
-                    const { revalidateTag } = await import('next/cache');
-                    revalidateTag('products');
+                    const { revalidateTag, revalidatePath } = await import('next/cache');
+                    revalidateTag('products', 'max');
+                    revalidateTag('daily-deals', 'max');
+                    revalidateTag('hot-new-products', 'max');
+                    revalidateTag('featured-products', 'max');
+                    revalidatePath('/');
+                    revalidatePath('/products');
+                    revalidatePath('/daily-deals');
+                    revalidatePath('/hot-new');
                 } catch (e) {
                     payload.logger.error(`Failed to revalidate products cache on delete: ${e}`);
                 }
