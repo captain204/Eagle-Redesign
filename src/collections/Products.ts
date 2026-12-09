@@ -14,12 +14,13 @@ export const Products: CollectionConfig = {
     },
     hooks: {
         beforeValidate: [
-            ({ data }) => {
+            ({ data, originalDoc }) => {
                 if (!data) return data;
                 if (typeof data.slug === 'string') {
                     data.slug = data.slug.trim();
                 }
-                if (!data.slug && typeof data.title === 'string' && data.title.trim()) {
+                const effectiveSlug = data.slug !== undefined ? data.slug : originalDoc?.slug;
+                if (!effectiveSlug && typeof data.title === 'string' && data.title.trim()) {
                     data.slug = data.title
                         .toLowerCase()
                         .trim()
