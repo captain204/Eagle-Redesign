@@ -120,7 +120,7 @@ export default function ProductDetailClient({ product, relatedProducts }: { prod
                                     <Star className="w-4 h-4 fill-current" />
                                     <Star className="w-4 h-4 fill-current text-gray-300" />
                                 </div>
-                                <span className="text-sm text-gray-500">({product.reviews || Math.floor(Math.random() * 200)} Reviews)</span>
+                                <span className="text-sm text-gray-500">({product.reviews || 120} Reviews)</span>
                             </div>
 
                             {isVariable && (
@@ -186,7 +186,7 @@ export default function ProductDetailClient({ product, relatedProducts }: { prod
                                         <div className="min-w-0">
                                             <p className="text-xs font-black uppercase tracking-wide text-orange-700 flex items-center gap-1">
                                                 <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                                                {spinDiscount?.hasReward ? "Lucky Spin Bonus Active" : "Temu-Style Lucky Spin Bonus"}
+                                                {spinDiscount?.hasReward ? "Lucky Spin Bonus Active" : "Lucky Spin Wheel Bonus"}
                                             </p>
                                             <p className="text-xs text-gray-700 font-medium mt-0.5">
                                                 {spinDiscount?.hasReward

@@ -12,6 +12,20 @@ interface Category {
     slug: string;
 }
 
+function extractPlainText(value: unknown): string {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) return value.map(extractPlainText).join(" ");
+    if (value && typeof value === "object") {
+        const obj = value as Record<string, unknown>;
+        const parts: string[] = [];
+        if (typeof obj.text === "string") parts.push(obj.text);
+        if (obj.root) parts.push(extractPlainText(obj.root));
+        if (Array.isArray(obj.children)) parts.push(extractPlainText(obj.children));
+        return parts.join(" ");
+    }
+    return "";
+}
+
 export default function ProductsClient({ initialProducts, categories, pageTitle = "All Products" }: { initialProducts: any[], categories: Category[], pageTitle?: string }) {
     const searchParams = useSearchParams();
     
@@ -39,10 +53,12 @@ export default function ProductsClient({ initialProducts, categories, pageTitle 
             // Check search query
             let matchesSearch = true;
             if (searchQuery) {
-                const q = searchQuery.toLowerCase();
-                const titleMatch = product.title?.toLowerCase().includes(q);
-                const descMatch = product.description?.toLowerCase().includes(q);
-                matchesSearch = Boolean(titleMatch || descMatch);
+                const q = searchQuery.toLowerCase().trim();
+                const titleMatch = typeof product.title === "string" && product.title.toLowerCase().includes(q);
+                const shortDescMatch = extractPlainText(product.shortDescription).toLowerCase().includes(q);
+                const descMatch = extractPlainText(product.description).toLowerCase().includes(q);
+                const skuMatch = typeof product.sku === "string" && product.sku.toLowerCase().includes(q);
+                matchesSearch = Boolean(titleMatch || shortDescMatch || descMatch || skuMatch);
             }
 
             // Check price

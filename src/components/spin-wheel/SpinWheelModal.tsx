@@ -273,7 +273,7 @@ export function SpinWheelModal() {
                 </button>
 
                 <div className="relative z-10 px-4 pt-5 pb-6 sm:px-6">
-                    {/* Temu-style Header Banner */}
+                    {/* Lucky Spin Wheel Header Banner */}
                     <div className="text-center mb-3">
                         <div className="inline-flex items-center gap-1.5 bg-amber-400 text-black text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-md mb-2">
                             <Sparkles className="w-3.5 h-3.5" />

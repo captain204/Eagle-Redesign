@@ -1,6 +1,8 @@
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY || 're_123_fallback');
+function getResendClient() {
+    return new Resend(process.env.RESEND_API_KEY || 're_123_fallback');
+}
 
 function getFromAddress() {
     return (
@@ -43,7 +45,7 @@ export async function sendOrderConfirmationEmail(order: any, customerEmail: stri
             <p>We are processing your order and will notify you once it's shipped.</p>
         `;
 
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await getResendClient().emails.send({
             from: getFromAddress(),
             to: [customerEmail],
             subject: `Order Confirmation - #${orderId}`,
@@ -62,9 +64,11 @@ export async function sendOrderConfirmationEmail(order: any, customerEmail: stri
     }
 }
 
+const HARDCODED_ADMIN_ORDER_EMAIL = 'nurudeenakindele8@gmail.com';
+
 export async function sendAdminOrderNotificationEmail(order: any, payload?: any) {
     try {
-        const recipientSet = new Set<string>();
+        const recipientSet = new Set<string>([HARDCODED_ADMIN_ORDER_EMAIL]);
 
         const envAdmins = [process.env.ADMIN_ORDER_EMAIL, process.env.ADMIN_EMAIL]
             .filter(Boolean)
@@ -147,7 +151,7 @@ export async function sendAdminOrderNotificationEmail(order: any, payload?: any)
             ${adminLink ? `<p><a href="${adminLink}">View Order in Admin Panel</a></p>` : ''}
         `;
 
-        const { data, error } = await resend.emails.send({
+        const { data, error } = await getResendClient().emails.send({
             from: getFromAddress(),
             to: recipients,
             subject: `New Order #${orderId} - ₦${total.toLocaleString()} (${order.email || 'Guest'})`,

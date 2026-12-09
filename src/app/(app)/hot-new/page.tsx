@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getPayload } from "payload";
 import configPromise from "@/payload.config";
 import ProductsClient from "../products/ProductsClient";
@@ -21,10 +22,12 @@ export default async function HotNewPage() {
     ]);
 
     return (
-        <ProductsClient
-            initialProducts={productsResult.docs as any}
-            categories={categoriesResult.docs as any}
-            pageTitle="Hot & New"
-        />
+        <Suspense fallback={<div className="min-h-screen bg-[#f5f5f5] pt-24 pb-12" />}>
+            <ProductsClient
+                initialProducts={productsResult.docs as any}
+                categories={categoriesResult.docs as any}
+                pageTitle="Hot & New"
+            />
+        </Suspense>
     );
 }
