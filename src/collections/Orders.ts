@@ -8,7 +8,7 @@ export const Orders: CollectionConfig = {
     slug: 'orders',
     admin: {
         useAsTitle: 'id',
-        defaultColumns: ['id', 'customer', 'total', 'status', 'createdAt'],
+        defaultColumns: ['id', 'email', 'total', 'paymentStatus', 'status', 'createdAt'],
     },
     access: {
         read: ({ req: { user } }) => {

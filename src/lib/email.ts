@@ -2,21 +2,41 @@ import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY || 're_123_fallback');
 
+function getFromAddress() {
+    return (
+        process.env.RESEND_DEFAULT_FROM ||
+        process.env.RESEND_FROM_EMAIL ||
+        'onboarding@resend.dev'
+    );
+}
+
+function buildItemsHtml(items: any[]): string {
+    if (!Array.isArray(items) || items.length === 0) {
+        return '<li>Items details unavailable</li>';
+    }
+    return items
+        .map((item: any) => {
+            const productTitle =
+                typeof item.product === 'object' && item.product !== null
+                    ? item.product.title || 'Product'
+                    : 'Product';
+            const qty = Number(item.quantity) || 1;
+            const price = Number(item.price) || 0;
+            return `<li>${productTitle} x ${qty} - ₦${price.toLocaleString()}</li>`;
+        })
+        .join('');
+}
+
 export async function sendOrderConfirmationEmail(order: any, customerEmail: string) {
     try {
         const orderId = order.id;
-        const total = order.total;
-        const items = order.items || [];
-
-        const itemsList = Array.isArray(items) ? items.map((item: any) => {
-            const productTitle = (typeof item.product === 'object' && item.product !== null) ? item.product.title : 'Product';
-            return `<li>${productTitle} x ${item.quantity} - ₦${item.price.toLocaleString()}</li>`;
-        }).join('') : '<li>Items details unavailable</li>';
+        const total = Number(order.total) || 0;
+        const itemsList = buildItemsHtml(order.items);
 
         const html = `
             <h1>Order Confirmation</h1>
             <p>Thank you for your order!</p>
-            <p><strong>Order ID:</strong> ${orderId}</p>
+            <p><strong>Order ID:</strong> #${orderId}</p>
             <p><strong>Total:</strong> ₦${total.toLocaleString()}</p>
             <h3>Items:</h3>
             <ul>${itemsList}</ul>
@@ -24,20 +44,124 @@ export async function sendOrderConfirmationEmail(order: any, customerEmail: stri
         `;
 
         const { data, error } = await resend.emails.send({
-            from: process.env.RESEND_DEFAULT_FROM || 'onboarding@resend.dev',
+            from: getFromAddress(),
             to: [customerEmail],
             subject: `Order Confirmation - #${orderId}`,
-            html: html,
+            html,
         });
 
         if (error) {
-            console.error('Resend error:', error);
+            console.error('Resend error (customer confirmation):', error);
             return { success: false, error };
         }
 
         return { success: true, data };
     } catch (error) {
-        console.error('Email sending error:', error);
+        console.error('Email sending error (customer confirmation):', error);
+        return { success: false, error };
+    }
+}
+
+export async function sendAdminOrderNotificationEmail(order: any, payload?: any) {
+    try {
+        const recipientSet = new Set<string>();
+
+        const envAdmins = [process.env.ADMIN_ORDER_EMAIL, process.env.ADMIN_EMAIL]
+            .filter(Boolean)
+            .flatMap((v) => String(v).split(','))
+            .map((e) => e.trim())
+            .filter((e) => e.includes('@'));
+        for (const email of envAdmins) recipientSet.add(email);
+
+        if (payload) {
+            try {
+                const siteSettings = await payload.findGlobal({
+                    slug: 'site-settings',
+                    overrideAccess: true,
+                });
+                const contactEmail = siteSettings?.contactEmail?.trim();
+                if (contactEmail && contactEmail.includes('@')) {
+                    recipientSet.add(contactEmail);
+                }
+            } catch (e) {
+                console.warn('Could not read site-settings contactEmail for admin notification:', e);
+            }
+
+            try {
+                const adminUsers = await payload.find({
+                    collection: 'users',
+                    where: {
+                        and: [
+                            {
+                                or: [
+                                    { role: { equals: 'super-admin' } },
+                                    { role: { equals: 'admin' } },
+                                ],
+                            },
+                            {
+                                deactivated: { not_equals: true },
+                            },
+                        ],
+                    },
+                    limit: 20,
+                    overrideAccess: true,
+                });
+                for (const u of adminUsers.docs || []) {
+                    if (u?.email && String(u.email).includes('@')) {
+                        recipientSet.add(String(u.email).trim());
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not fetch admin users for order notification:', e);
+            }
+        }
+
+        const recipients = Array.from(recipientSet);
+        if (recipients.length === 0) {
+            console.warn('No admin email recipients configured for order notification');
+            return { success: false, error: 'No admin recipients found' };
+        }
+
+        const orderId = order.id;
+        const total = Number(order.total) || 0;
+        const itemsList = buildItemsHtml(order.items);
+        const addr = order.shippingAddress || {};
+        const shippingLines = [addr.name, addr.street, addr.lga, addr.state, addr.country]
+            .filter(Boolean)
+            .join(', ');
+        const serverUrl = (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '');
+        const adminLink = serverUrl ? `${serverUrl}/admin/collections/orders/${orderId}` : '';
+
+        const html = `
+            <h1>New Paid Order Received (#${orderId})</h1>
+            <p><strong>Order ID:</strong> #${orderId}</p>
+            <p><strong>Customer Email:</strong> ${order.email || 'N/A'}</p>
+            <p><strong>Customer Name:</strong> ${addr.name || 'Guest'}</p>
+            <p><strong>Total Paid:</strong> ₦${total.toLocaleString()}</p>
+            <p><strong>Payment Status:</strong> ${order.paymentStatus || 'paid'}</p>
+            <p><strong>Order Status:</strong> ${order.status || 'processing'}</p>
+            <p><strong>Shipping Address:</strong> ${shippingLines || 'Local Pickup / Not provided'}</p>
+            ${order.notes ? `<p><strong>Notes:</strong> ${order.notes}</p>` : ''}
+            <h3>Order Items:</h3>
+            <ul>${itemsList}</ul>
+            ${adminLink ? `<p><a href="${adminLink}">View Order in Admin Panel</a></p>` : ''}
+        `;
+
+        const { data, error } = await resend.emails.send({
+            from: getFromAddress(),
+            to: recipients,
+            subject: `New Order #${orderId} - ₦${total.toLocaleString()} (${order.email || 'Guest'})`,
+            html,
+        });
+
+        if (error) {
+            console.error('Resend error (admin notification):', error);
+            return { success: false, error };
+        }
+
+        return { success: true, data };
+    } catch (error) {
+        console.error('Email sending error (admin notification):', error);
         return { success: false, error };
     }
 }

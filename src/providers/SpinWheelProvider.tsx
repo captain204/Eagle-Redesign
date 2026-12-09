@@ -208,6 +208,11 @@ export function SpinWheelProvider({ children }: { children: React.ReactNode }) {
         markPopupSeen();
     }, [markPopupSeen]);
 
+    // Ensure modal never stays open across route navigation into checkout/forms
+    useEffect(() => {
+        setIsModalOpen(false);
+    }, [pathname]);
+
     // Auto-open once per 24h on Homepage for new/unrewarded visitors
     useEffect(() => {
         if (!isMounted) return;
